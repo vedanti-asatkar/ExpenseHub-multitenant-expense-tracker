@@ -74,6 +74,23 @@ data "aws_iam_policy_document" "ec2_permissions" {
     resources = ["*"]
   }
 
+  # The image is built on the instance itself (native arm64), so the same role
+  # must be able to push to these two repositories. Scoped to them only.
+  statement {
+    sid    = "EcrPushBuiltImages"
+    effect = "Allow"
+    actions = [
+      "ecr:InitiateLayerUpload",
+      "ecr:UploadLayerPart",
+      "ecr:CompleteLayerUpload",
+      "ecr:PutImage",
+    ]
+    resources = [
+      aws_ecr_repository.app.arn,
+      aws_ecr_repository.migrator.arn,
+    ]
+  }
+
   # Pulling the two images during the Ansible deploy.
   statement {
     sid     = "EcrPull"
