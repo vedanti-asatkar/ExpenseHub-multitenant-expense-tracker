@@ -38,5 +38,16 @@ export const expenseSchema = pgTable('expense', {
   date: timestamp('date', { mode: 'date' }).notNull(),
   createdAt: timestamp('created_at', { mode: 'date' }).defaultNow().notNull(),
 }, table => [
-  index('expense_organization_id_idx').on(table.organizationId),
+  // The dashboard aggregates by organization and date range. `(organization_id,
+  // date)` serves those reads and still covers plain organization lookups, so
+  // it replaces the old single-column index instead of duplicating it.
+  index('expense_organization_date_idx').on(table.organizationId, table.date),
+  // Member scope: organization + owner + date.
+  index('expense_organization_owner_date_idx').on(
+    table.organizationId,
+    table.ownerId,
+    table.date,
+  ),
+  // Cross-organization reads (e.g. an owner's own history) without an org.
+  index('expense_owner_id_idx').on(table.ownerId),
 ]);
