@@ -312,17 +312,29 @@ load balancers (`elbv2`), WAFv2 web ACLs, AWS Backup plans, VPC Flow Logs.
 
 ### 3.2 What is actually deployed
 
-| Thing | Reality at inspection |
+| Thing | Reality (verified 2026-12-01 18:28 UTC) |
 |---|---|
 | Infrastructure (VPC, subnets, SG, NACL, RDS, S3, KMS, ECR, EC2, log group, alarms, budget) | **LIVE** — 42 Terraform-managed resources |
-| Images in ECR | **PENDING** — `describe-images` returns nothing |
-| Container serving the app | **PENDING** — `GET /api/health` returned no response; no `expensehub` container running |
-| Migrations against RDS | **not proven** — the migrator has not completed against this database |
+| Images in ECR | **LIVE** — `expensehub/app` ~686 MB, `expensehub/migrator` ~952 MB, `linux/arm64` |
+| Container serving the app | **LIVE** — `expensehub`, `Up`, `--restart unless-stopped`, published on `:80` |
+| `/api/health` | **LIVE + TESTED** — `{"status":"ok","database":"up"}` from `http://16.178.254.170/api/health` |
+| Migrations against RDS | **LIVE + TESTED** — 3 of 3 applied; `public.expense`, `public.todo`, `drizzle.__drizzle_migrations` |
+| Database transport | **LIVE (encrypted, unauthenticated)** — TLSv1.3 in `pg_stat_ssl`, `sslmode=no-verify` |
 | Ansible playbook | **AUTHORED**, never executed (SSM path is used instead) |
 | CodeBuild buildspec | **AUTHORED**, never executed (no CodeBuild project) |
 
-Do **not** describe the application as "deployed and reachable" until
-`/api/health` returns 200.
+Verification commands, all safe to re-run:
+
+```bash
+curl -s http://16.178.254.170/api/health          # {"status":"ok","database":"up",...}
+curl -s -o /dev/null -w '%{http_code}\n' http://16.178.254.170/      # 200
+curl -s -o /dev/null -w '%{http_code}\n' http://16.178.254.170/fr    # 200
+curl -s -o /dev/null -w '%{http_code}\n' http://16.178.254.170/dashboard  # 307 → /sign-in
+```
+
+"Reachable" now means these four responses, nothing more: the dashboard has not
+been exercised end-to-end with a real Clerk sign-in, and no receipt has been
+uploaded through the UI.
 
 ### 3.3 Known deploy failures encountered (useful context)
 
@@ -338,6 +350,22 @@ Do **not** describe the application as "deployed and reachable" until
    enabling BuildKit only when `docker buildx version` succeeds.
 5. Temporary CLI credentials (`aws login`) expire during a 20-minute poll; the
    deploy script now exits cleanly instead of reporting a false failure.
+6. **No TLS to RDS.** `pg_hba.conf` rejected the connection (`no pg_hba.conf
+   entry … no encryption`). `psql` negotiated TLS on its own; `node-postgres`
+   does not, and drizzle-kit surfaced nothing louder than a non-zero exit.
+7. **`sslmode=require` was not enough.** node's `pg-connection-string` treats
+   `require` as `verify-full`, so the RDS self-signed CA failed with
+   `self-signed certificate in certificate chain`. `sslmode=no-verify` encrypts
+   without authenticating. Proper fix: ship the RDS global CA bundle and use
+   `verify-full`. Note `no-verify` is a node-postgres extension — `psql` rejects
+   it, so manual queries need `?sslmode=require`.
+8. **`awslogs-stream-prefix` was rejected by this Docker daemon** (`unknown log
+   opt`), so `docker run` aborted *after* migrations had applied. Group and
+   region are sufficient.
+9. **The i18n middleware swallowed `/api`.** `src/proxy.ts` excluded `_next`,
+   `_vercel`, `monitoring` and dotted paths but not `/api`, so next-intl rewrote
+   `/api/health` → `/en/api/health` and returned 404 while the route handler sat
+   unused in the image. The deploy gate was therefore red against a healthy app.
 
 ---
 
@@ -424,13 +452,15 @@ suite was written, and reproducible by editing `ExpenseQueries.ts` temporarily.
 | IAM instance role + inline least-privilege policy + SSM core | **LIVE** | `get-role`, `list-role-policies` |
 | SSM connectivity | **LIVE + TESTED** | agent Online; every deploy/inspection used `send-command` |
 | ECR repositories + scan + lifecycle | **LIVE** | `describe-repositories` |
-| Images pushed to ECR | **PENDING** | `describe-images` empty |
-| Container running, `/api/health` 200 | **PENDING** | no HTTP response at inspection |
+| Images pushed to ECR | **LIVE** | `describe-images`: app ~686 MB, migrator ~952 MB |
+| Container running, `/api/health` 200 | **LIVE + TESTED** | 200 `{"status":"ok","database":"up"}` |
+| Schema migrations applied to RDS | **LIVE + TESTED** | 3 of 3; `expense`, `todo`, `drizzle.__drizzle_migrations` |
+| End-to-end sign-in and receipt upload through the UI | **PENDING** | not exercised; only HTTP reachability proven |
 | RDS PG 16.13 `db.t4g.micro`, private, KMS-encrypted | **LIVE** | `describe-db-instances` |
 | Automated RDS backups / PITR | **PENDING (blocked)** | retention 0, free-tier restriction |
 | Manual snapshot/restore drill | **PENDING** | never executed |
 | S3 bucket with BPA, SSE-KMS, versioning, lifecycle, TLS-only policy | **LIVE** | `s3api` calls |
-| Receipt upload against the live bucket | **PENDING** | app not serving |
+| Receipt upload against the live bucket | **PENDING** | app serves, but no upload exercised through the UI |
 | Receipt behaviour (validation, prefix, expiry) | **TESTED** | 7 unit tests |
 | KMS CMK with rotation | **LIVE** (rotation set in Terraform) | `describe-key` |
 | CloudWatch log group + 2 alarms | **LIVE** | `describe-log-groups`, `describe-alarms` |
