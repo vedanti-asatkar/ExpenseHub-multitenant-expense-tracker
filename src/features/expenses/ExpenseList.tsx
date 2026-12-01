@@ -5,13 +5,14 @@ import { getOrganizationExpenses } from './ExpenseQueries';
 import { getExpenseTenant } from './ExpenseTenant';
 import { resolveReceiptUrl } from './ReceiptStorage';
 
-export const ExpenseList = async () => {
+export const ExpenseList = async (props: { search?: string }) => {
   const t = await getTranslations('ExpensesPage');
   const format = await getFormatter();
+  const search = props.search?.trim();
 
   // Tenant-scoped by `getExpenseTenant()`, the caller cannot widen the scope.
   const [rows, { organizationId, isAdmin }] = await Promise.all([
-    getOrganizationExpenses(),
+    getOrganizationExpenses({ search }),
     getExpenseTenant(),
   ]);
 
@@ -29,7 +30,7 @@ export const ExpenseList = async () => {
         rounded-lg border border-border bg-card shadow-sm p-5 text-sm font-medium text-muted-foreground
       "
       >
-        {t('empty_state')}
+        {search ? t('search_empty', { query: search }) : t('empty_state')}
       </div>
     );
   }
@@ -37,7 +38,9 @@ export const ExpenseList = async () => {
   return (
     <div className="overflow-x-auto rounded-lg border border-border bg-card shadow-sm p-5">
       <p className="mb-3 text-sm text-muted-foreground">
-        {isAdmin ? t('scope_admin') : t('scope_member')}
+        {search
+          ? t('search_results', { query: search })
+          : isAdmin ? t('scope_admin') : t('scope_member')}
       </p>
 
       <table className="w-full text-sm">

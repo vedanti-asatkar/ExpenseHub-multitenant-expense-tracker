@@ -1,6 +1,9 @@
 import type { Metadata } from 'next';
 import { getTranslations, setRequestLocale } from 'next-intl/server';
-import { DashboardHeader } from '@/features/dashboard/DashboardHeader';
+import { DashboardSidebar } from '@/features/dashboard/DashboardSidebar';
+import { DashboardTopbar } from '@/features/dashboard/DashboardTopbar';
+import { SidebarNav } from '@/features/dashboard/SidebarNav';
+import { getRecentExpenseCount } from '@/features/expenses/ExpenseQueries';
 
 type DashboardLayoutProps = {
   params: Promise<{ locale: string }>;
@@ -29,43 +32,51 @@ export default async function DashboardLayout(props: DashboardLayoutProps) {
     namespace: 'DashboardLayout',
   });
 
+  const recentCount = await getRecentExpenseCount();
+
+  const items = [
+    { href: '/dashboard', label: t('home'), icon: 'dashboard' as const },
+    { href: '/dashboard/expenses', label: t('expenses'), icon: 'expenses' as const },
+    {
+      href: '/dashboard/organization-profile/organization-members',
+      label: t('members'),
+      icon: 'members' as const,
+    },
+    {
+      href: '/dashboard/organization-profile',
+      label: t('settings'),
+      icon: 'settings' as const,
+    },
+  ];
+
   return (
-    <>
-      <div className="shadow-md">
+    // The reference dashboard is set in Inter; the landing keeps Bricolage.
+    <div
+      className="flex min-h-screen bg-[#f6f8fb]"
+      style={{ fontFamily: 'Inter, var(--font-sans)' }}
+    >
+      <DashboardSidebar locale={locale} />
+
+      <div className="flex min-w-0 flex-1 flex-col">
+        <DashboardTopbar locale={locale} recentCount={recentCount} />
+
         <div className="
-          mx-auto flex max-w-7xl items-center justify-between px-3 py-4
+          border-b border-[#e7ecf2] bg-white/70 px-2 py-1.5
+          lg:hidden
         "
         >
-          <DashboardHeader
-            menu={[
-              {
-                href: '/dashboard/expenses',
-                label: t('expenses'),
-                primary: true,
-              },
-              {
-                href: '/dashboard',
-                label: t('home'),
-              },
-              {
-                href: '/dashboard/organization-profile/organization-members',
-                label: t('members'),
-              },
-              {
-                href: '/dashboard/organization-profile',
-                label: t('settings'),
-              },
-            ]}
-          />
+          <SidebarNav items={items} variant="mobile" />
         </div>
-      </div>
 
-      <div className="min-h-[calc(100vh-72px)] bg-muted">
-        <div className="mx-auto max-w-7xl px-3 pt-6 pb-16">
+        <main className="
+          mx-auto w-full max-w-[1240px] flex-1 px-4 py-6
+          lg:px-8
+        "
+        >
           {props.children}
-        </div>
+        </main>
       </div>
-    </>
+    </div>
   );
 }
 
