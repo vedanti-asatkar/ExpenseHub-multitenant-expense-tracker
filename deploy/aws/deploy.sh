@@ -44,7 +44,9 @@ cat > "$APP_ENV" <<EOF
 NODE_ENV=production
 AWS_REGION=${REGION}
 S3_BUCKET_NAME=${BUCKET}
-DATABASE_URL=postgresql://expensehub:${DB_PASSWORD}@${DB_ENDPOINT}:${DB_PORT}/expensehub
+# RDS rejects unencrypted connections (pg_hba: "no encryption"), and node-postgres
+# does not request TLS by default, so the URL must say so explicitly.
+DATABASE_URL=postgresql://expensehub:${DB_PASSWORD}@${DB_ENDPOINT}:${DB_PORT}/expensehub?sslmode=no-verify
 CLERK_SECRET_KEY=${CLERK_SECRET}
 NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY=${CLERK_PK}
 NEXT_PUBLIC_APP_URL=http://${PUBLIC_IP:-localhost}

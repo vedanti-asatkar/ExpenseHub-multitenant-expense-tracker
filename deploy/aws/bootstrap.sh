@@ -138,7 +138,6 @@ docker run -d \
   --log-driver awslogs \
   --log-opt awslogs-group=/expensehub/app \
   --log-opt awslogs-region="$AWS_REGION" \
-  --log-opt awslogs-stream-prefix=app \
   "$APP_IMAGE" >/dev/null
 log "started expensehub on :${APP_PORT}"
 
