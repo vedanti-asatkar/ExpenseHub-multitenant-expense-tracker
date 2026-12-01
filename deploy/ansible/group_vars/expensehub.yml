@@ -1,4 +1,7 @@
-# Derived settings. Project-specific values live in inventory.ini.
-artifact_repo: '{{ gcp_region }}-docker.pkg.dev/{{ gcp_project }}/expensehub'
-app_image: '{{ artifact_repo }}/app:{{ image_tag }}'
-migrator_image: '{{ artifact_repo }}/migrator:{{ image_tag }}'
+# Derived settings. AWS-specific values live in inventory.ini / aws_ec2.yml.
+# Set aws_account_id in the inventory (or pass -e aws_account_id=...); no real
+# account id is committed. If it is missing, ecr_registry is empty and the
+# assertion at the top of the playbook fails with a clear message.
+ecr_registry: '{{ aws_account_id ~ ".dkr.ecr." ~ aws_region ~ ".amazonaws.com" if aws_account_id is defined and aws_account_id | length > 0 else "" }}'
+app_image: '{{ ecr_registry }}/app:{{ image_tag }}'
+migrator_image: '{{ ecr_registry }}/migrator:{{ image_tag }}'

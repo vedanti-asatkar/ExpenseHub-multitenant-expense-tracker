@@ -1,22 +1,40 @@
-# Configures the Compute Engine VM and (re)deploys ExpenseHub on it.
+# Configures the AWS EC2 instance and (re)deploys ExpenseHub on it.
 # Safe to re-run: every task only changes what is not already in place.
 #
 #   ansible-playbook playbook.yml
 #
 # See README.md in this folder for the one-time setup.
 
-- name: Deploy ExpenseHub to the Compute Engine VM
+- name: Deploy ExpenseHub to the EC2 instance
   hosts: expensehub
   become: true
   vars_files:
     - secrets.yml
 
   tasks:
-    - name: Install Docker and the Python Docker SDK
+    # Fail before touching the host if any deployment value is missing.
+    - name: Check required deployment values are set
+      ansible.builtin.assert:
+        that:
+          - ecr_registry is defined and ecr_registry | length > 0
+          - app_image is defined and app_image | length > 0
+          - migrator_image is defined and migrator_image | length > 0
+          - db_endpoint is defined and db_endpoint | length > 0
+          - s3_bucket is defined and s3_bucket | length > 0
+          - image_tag is defined and image_tag | length > 0
+        fail_msg: >-
+          Missing deployment value. Set ecr_registry (or aws_account_id), app_image,
+          migrator_image, db_endpoint and s3_bucket in inventory.ini / group_vars
+          before running this playbook.
+
+    - name: Install Docker, the Python Docker SDK and the AWS CLI
       ansible.builtin.apt:
         name:
           - docker.io
           - python3-docker
+          - awscli
+          - curl
+          - ca-certificates
         state: present
         update_cache: true
 
@@ -26,8 +44,8 @@
         state: started
         enabled: true
 
-    # An e2-micro VM has 1 GB of RAM; swap keeps Node.js from being killed
-    # when memory runs short.
+    # A small instance (1-2 GB) OOMs Node without swap; 2 GB keeps the build
+    # and the server alive under memory pressure.
     - name: Check whether the swap file exists
       ansible.builtin.stat:
         path: /swapfile
@@ -47,11 +65,14 @@
         path: /etc/fstab
         line: /swapfile none swap sw 0 0
 
-    # Uses the VM's service account, so no registry password is stored.
-    - name: Let Docker pull from Artifact Registry
-      ansible.builtin.command:
-        cmd: gcloud auth configure-docker {{ gcp_region }}-docker.pkg.dev --quiet
-        creates: /root/.docker/config.json
+    # Uses the EC2 instance role, so no registry password is stored.
+    # Logged in on every run: an ECR token lives 12h, and a cached
+    # /root/.docker/config.json would otherwise fail the pull below.
+    - name: Let Docker pull from Amazon ECR
+      ansible.builtin.shell:
+        cmd: |
+          aws ecr get-login-password --region {{ aws_region }} | docker login --username AWS --password-stdin {{ ecr_registry }}
+      changed_when: false
 
     - name: Create the application directory
       ansible.builtin.file:
@@ -83,19 +104,26 @@
         cleanup: true
         state: started
 
+    # The instance role must allow logs:CreateLogStream and logs:PutLogEvents,
+    # and the /expensehub/app CloudWatch log group must exist beforehand.
     - name: Run the ExpenseHub container on port 80
       community.docker.docker_container:
         name: expensehub
         image: '{{ app_image }}'
         env_file: /opt/expensehub/app.env
         published_ports:
-          - 80:3000
+          - '80:3000'
         restart_policy: unless-stopped
+        log_driver: awslogs
+        log_options:
+          awslogs-group: /expensehub/app
+          awslogs-region: '{{ aws_region }}'
+          awslogs-stream-prefix: app
         state: started
 
     - name: Wait until the app answers on port 80
       ansible.builtin.uri:
-        url: http://localhost/
+        url: http://localhost/api/health
         status_code: 200
       register: health
       until: health.status == 200

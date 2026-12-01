@@ -1,0 +1,97 @@
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "ReadCompute",
+      "Effect": "Allow",
+      "Action": [
+        "ec2:DescribeInstances",
+        "ec2:DescribeInstanceStatus",
+        "ec2:DescribeImages",
+        "ec2:DescribeInstanceTypes",
+        "ec2:DescribeVolumes",
+        "ec2:DescribeSnapshots",
+        "ec2:DescribeRegions",
+        "ec2:DescribeTags"
+      ],
+      "Resource": "*"
+    },
+    {
+      "Sid": "StartStopOwnInstance",
+      "Effect": "Allow",
+      "Action": [
+        "ec2:StartInstances",
+        "ec2:StopInstances",
+        "ec2:RebootInstances"
+      ],
+      "Resource": [
+        "arn:aws:ec2:ap-southeast-2:569100044425:instance/i-0f2e6edab55a68fa9",
+        "arn:aws:ec2:ap-southeast-2:569100044425:instance/i-0f2e6edab55a68fa9/*"
+      ]
+    },
+    {
+      "Sid": "ReadRegistry",
+      "Effect": "Allow",
+      "Action": [
+        "ecr:GetAuthorizationToken"
+      ],
+      "Resource": "*"
+    },
+    {
+      "Sid": "ReadImages",
+      "Effect": "Allow",
+      "Action": [
+        "ecr:BatchGetImage",
+        "ecr:GetDownloadUrlForLayer",
+        "ecr:BatchCheckLayerAvailability",
+        "ecr:DescribeImages",
+        "ecr:DescribeRepositories",
+        "ecr:ListImages"
+      ],
+      "Resource": [
+        "arn:aws:ecr:ap-southeast-2:569100044425:repository/expensehub/app",
+        "arn:aws:ecr:ap-southeast-2:569100044425:repository/expensehub/migrator"
+      ]
+    },
+    {
+      "Sid": "PushOwnImages",
+      "Effect": "Allow",
+      "Action": [
+        "ecr:PutImage",
+        "ecr:InitiateLayerUpload",
+        "ecr:UploadLayerPart",
+        "ecr:CompleteLayerUpload"
+      ],
+      "Resource": [
+        "arn:aws:ecr:ap-southeast-2:569100044425:repository/expensehub/app",
+        "arn:aws:ecr:ap-southeast-2:569100044425:repository/expensehub/migrator"
+      ]
+    },
+    {
+      "Sid": "ReadAutoScaling",
+      "Effect": "Allow",
+      "Action": [
+        "autoscaling:Describe*"
+      ],
+      "Resource": "*"
+    },
+    {
+      "Sid": "DenyOutOfScope",
+      "Effect": "Deny",
+      "Action": [
+        "iam:*",
+        "organizations:*",
+        "rds:*",
+        "s3:*",
+        "kms:*",
+        "cloudtrail:*",
+        "account:*",
+        "ec2:TerminateInstances",
+        "ec2:CreateVpc",
+        "ec2:DeleteVpc",
+        "ec2:AuthorizeSecurityGroupIngress"
+      ],
+      "Resource": "*"
+    }
+  ]
+}

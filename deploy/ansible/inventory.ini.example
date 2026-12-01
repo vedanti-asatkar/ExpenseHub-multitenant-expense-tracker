@@ -1,19 +1,44 @@
 # Copy to inventory.ini (gitignored) and replace every YOUR_... value.
+#
+# RECOMMENDED — community.aws.aws_ec2 dynamic inventory (no keys, discovers by tag):
+#   python3 -m pip install --user ansible community.aws
+#   cat > aws_ec2.yml <<'YAML'
+#   plugin: community.aws.aws_ec2
+#   regions:
+#     - ap-south-1
+#   filters:
+#     tag:Name: expensehub-app
+#   hostnames:
+#     - ip-public
+#   compose:
+#     ansible_user: ubuntu
+#     aws_region: ap-south-1
+#     aws_account_id: YOUR_ACCOUNT_ID
+#     s3_bucket: YOUR_BUCKET_NAME
+#     db_endpoint: YOUR_RDS_ENDPOINT
+#     db_name: expensehub
+#     image_tag: latest
+#   YAML
+#   ansible-playbook -i aws_ec2.yml playbook.yml --ask-vault-pass
+# Swap the compose block for `ansible_connection: aws_ssm` to reach the host
+# through SSM Session Manager using instance tags instead of a public IP.
+#
+# STATIC FALLBACK — public IP or instance id (the instance id works with aws_ssm):
 
 [expensehub]
-expensehub-vm
+YOUR_EC2_PUBLIC_IP_OR_INSTANCE_ID
 
 [expensehub:vars]
-# Your Cloud Shell username (run `whoami` in Cloud Shell).
-ansible_user=YOUR_USERNAME
-ansible_ssh_private_key_file=~/.ssh/google_compute_engine
-# SSH goes through Identity-Aware Proxy, so port 22 is never open to the internet.
-ansible_ssh_common_args=-o StrictHostKeyChecking=accept-new -o ProxyCommand="gcloud compute start-iap-tunnel %h 22 --listen-on-stdin --zone=us-central1-a"
-
-gcp_project=YOUR_PROJECT_ID
-gcp_region=us-central1
-gcs_bucket=YOUR_PROJECT_ID-receipts
-# Private IP of the Cloud SQL instance:
-#   gcloud sql instances describe expensehub-db --format="value(ipAddresses[0].ipAddress)"
-db_private_ip=YOUR_CLOUD_SQL_PRIVATE_IP
+ansible_user=ubuntu
+# SSM Session Manager is the default admin path (instance role, no key file).
+# Direct SSH is disabled by the web security group: no ansible_ssh_private_key_file here.
+# For SSM, add: ansible_connection=aws_ssm  (requires the community.aws collection).
+aws_region=ap-south-1
+# group_vars derives ecr_registry from this; no real account id is ever committed.
+aws_account_id=YOUR_ACCOUNT_ID
+# This inventory value is only a fallback; group_vars/expensehub.yml takes precedence.
+ecr_registry=YOUR_ECR_REGISTRY
+s3_bucket=YOUR_S3_BUCKET_NAME
+db_endpoint=YOUR_RDS_ENDPOINT
+db_name=expensehub
 image_tag=latest

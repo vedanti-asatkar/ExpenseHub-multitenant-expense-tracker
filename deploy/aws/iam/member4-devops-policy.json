@@ -1,0 +1,133 @@
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "ReadLogs",
+      "Effect": "Allow",
+      "Action": [
+        "logs:DescribeLogGroups",
+        "logs:DescribeLogStreams",
+        "logs:GetLogEvents",
+        "logs:FilterLogEvents",
+        "logs:GetLogRecord",
+        "logs:StartQuery",
+        "logs:GetQueryResults"
+      ],
+      "Resource": [
+        "arn:aws:logs:ap-southeast-2:569100044425:log-group:/expensehub/app:*",
+        "arn:aws:logs:ap-southeast-2:569100044425:log-group:/expensehub/app"
+      ]
+    },
+    {
+      "Sid": "ReadMonitoring",
+      "Effect": "Allow",
+      "Action": [
+        "cloudwatch:DescribeAlarms",
+        "cloudwatch:DescribeAlarmHistory",
+        "cloudwatch:ListMetrics",
+        "cloudwatch:GetMetricStatistics",
+        "cloudwatch:GetMetricData",
+        "cloudwatch:ListDashboards",
+        "cloudwatch:GetDashboard"
+      ],
+      "Resource": "*"
+    },
+    {
+      "Sid": "ReadBudgets",
+      "Effect": "Allow",
+      "Action": [
+        "budgets:ViewBudget",
+        "budgets:DescribeBudgets",
+        "budgets:DescribeBudgetNotificationsForAccount"
+      ],
+      "Resource": "*"
+    },
+    {
+      "Sid": "ReadBuilds",
+      "Effect": "Allow",
+      "Action": [
+        "codebuild:BatchGetBuilds",
+        "codebuild:BatchGetProjects",
+        "codebuild:ListBuilds",
+        "codebuild:ListBuildsForProject",
+        "codebuild:ListProjects"
+      ],
+      "Resource": "arn:aws:codebuild:ap-southeast-2:569100044425:project/expensehub-*"
+    },
+    {
+      "Sid": "StartExpenseHubBuild",
+      "Effect": "Allow",
+      "Action": [
+        "codebuild:StartBuild"
+      ],
+      "Resource": "arn:aws:codebuild:ap-southeast-2:569100044425:project/expensehub-*"
+    },
+    {
+      "Sid": "ReadPipelines",
+      "Effect": "Allow",
+      "Action": [
+        "codepipeline:GetPipeline",
+        "codepipeline:GetPipelineState",
+        "codepipeline:ListPipelines",
+        "codepipeline:ListPipelineExecutions"
+      ],
+      "Resource": "arn:aws:codepipeline:ap-southeast-2:569100044425:expensehub-*"
+    },
+    {
+      "Sid": "InspectOwnRole",
+      "Effect": "Allow",
+      "Action": [
+        "iam:GetRole",
+        "iam:GetRolePolicy",
+        "iam:ListRolePolicies",
+        "iam:ListAttachedRolePolicies",
+        "iam:GetInstanceProfile"
+      ],
+      "Resource": [
+        "arn:aws:iam::569100044425:role/expensehub-ec2-role",
+        "arn:aws:iam::569100044425:instance-profile/expensehub-ec2-profile"
+      ]
+    },
+    {
+      "Sid": "SessionOnInstance",
+      "Effect": "Allow",
+      "Action": [
+        "ssm:StartSession",
+        "ssm:DescribeInstanceInformation",
+        "ssm:TerminateSession"
+      ],
+      "Resource": [
+        "arn:aws:ec2:ap-southeast-2:569100044425:instance/i-0f2e6edab55a68fa9",
+        "arn:aws:ssm:ap-southeast-2::document/AWS-StartSession"
+      ]
+    },
+    {
+      "Sid": "ReadConfigPosture",
+      "Effect": "Allow",
+      "Action": [
+        "ssm:DescribeParameters"
+      ],
+      "Resource": "*"
+    },
+    {
+      "Sid": "DenyDangerous",
+      "Effect": "Deny",
+      "Action": [
+        "iam:PassRole",
+        "iam:CreateUser",
+        "iam:CreateAccessKey",
+        "iam:AttachRolePolicy",
+        "iam:PutRolePolicy",
+        "iam:DeleteRole",
+        "iam:UpdateAssumeRolePolicy",
+        "organizations:*",
+        "account:*",
+        "s3:*",
+        "rds:*",
+        "kms:*",
+        "cloudtrail:*"
+      ],
+      "Resource": "*"
+    }
+  ]
+}

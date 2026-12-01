@@ -1,0 +1,67 @@
+# AWS replacement for deploy/cloudbuild.yaml (the GCP original lives in deploy/gcp/).
+# CodeBuild project: arm64 image (aws/codebuild/amazonlinux2-aarch64-standard:3.0),
+# compute type BUILD_GENERAL1_SMALL, source = GitHub, artifacts = CODEPIPELINE.
+# NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY is a public key set on the CodeBuild project.
+version: 0.2
+
+env:
+  variables:
+    AWS_DEFAULT_REGION: ap-southeast-2
+    ECR_APP_REPOSITORY: expensehub/app
+    ECR_MIGRATOR_REPOSITORY: expensehub/migrator
+    IMAGE_TAG_LATEST: latest
+    BUILD_PLATFORM: linux/arm64
+    # IMAGE_TAG is computed in pre_build: CodeBuild does not evaluate shell
+    # substring expansion (${VAR:0:12}) in this static variables block.
+    IMAGE_TAG: ''
+  exported-variables:
+    - IMAGE_TAG
+    - APP_IMAGE_URI
+    - MIGRATOR_IMAGE_URI
+
+phases:
+  pre_build:
+    commands:
+      # AWS equivalent of the gcloud/Artifact Registry credential step: ECR auth comes from the CodeBuild service role, no keys.
+      - export AWS_ACCOUNT_ID="$(aws sts get-caller-identity --query Account --output text)"
+      - export ECR_REGISTRY="${AWS_ACCOUNT_ID}.dkr.ecr.${AWS_DEFAULT_REGION}.amazonaws.com"
+      - export APP_IMAGE_URI="${ECR_REGISTRY}/${ECR_APP_REPOSITORY}"
+      - export MIGRATOR_IMAGE_URI="${ECR_REGISTRY}/${ECR_MIGRATOR_REPOSITORY}"
+      - export IMAGE_TAG="$(printf '%s' "$CODEBUILD_RESOLVED_SOURCE_VERSION" | cut -c1-12)"
+      - test -n "$IMAGE_TAG" || { echo 'CODEBUILD_RESOLVED_SOURCE_VERSION is empty'; exit 1; }
+      - aws ecr get-login-password --region "$AWS_DEFAULT_REGION" | docker login --username AWS --password-stdin "$ECR_REGISTRY"
+      # AWS equivalent of Cloud Build's Docker builder: register arm64 emulation and use a buildx builder for Graviton targets.
+      - docker run --privileged --rm tonistiigi/binfmt --install arm64
+      - docker buildx create --name expensehub-builder --use || docker buildx use expensehub-builder
+
+  build:
+    commands:
+      # AWS equivalent of the two cloudbuild.yaml build steps: same Dockerfile targets, built for linux/arm64.
+      - docker buildx build --platform "$BUILD_PLATFORM" --target migrator --tag "${MIGRATOR_IMAGE_URI}:${IMAGE_TAG}" --tag "${MIGRATOR_IMAGE_URI}:${IMAGE_TAG_LATEST}" --load .
+      - docker buildx build --platform "$BUILD_PLATFORM" --target runner --build-arg NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY="$NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY" --tag "${APP_IMAGE_URI}:${IMAGE_TAG}" --tag "${APP_IMAGE_URI}:${IMAGE_TAG_LATEST}" --load .
+
+  post_build:
+    commands:
+      # AWS equivalent of cloudbuild.yaml's images: block: push both images and their latest tags to ECR.
+      - docker push "${APP_IMAGE_URI}:${IMAGE_TAG}"
+      - docker push "${APP_IMAGE_URI}:${IMAGE_TAG_LATEST}"
+      - docker push "${MIGRATOR_IMAGE_URI}:${IMAGE_TAG}"
+      - docker push "${MIGRATOR_IMAGE_URI}:${IMAGE_TAG_LATEST}"
+      # AWS equivalent of Cloud Build's artifact publishing: write the CodePipeline artifact files in the source directory.
+      - |
+        cat > "${CODEBUILD_SRC_DIR}/imageDetail.json" <<EOF
+        {"imageURI":"${APP_IMAGE_URI}:${IMAGE_TAG}","repositoryName":"${ECR_APP_REPOSITORY}","imageTag":"${IMAGE_TAG}"}
+        EOF
+      - |
+        cat > "${CODEBUILD_SRC_DIR}/build-info.json" <<EOF
+        {
+          "imageTag": "${IMAGE_TAG}",
+          "appImage": "${APP_IMAGE_URI}:${IMAGE_TAG}",
+          "migratorImage": "${MIGRATOR_IMAGE_URI}:${IMAGE_TAG}"
+        }
+        EOF
+
+artifacts:
+  files:
+    - imageDetail.json
+    - build-info.json

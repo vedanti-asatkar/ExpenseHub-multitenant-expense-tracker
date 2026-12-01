@@ -1,0 +1,150 @@
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "ReadDatabase",
+      "Effect": "Allow",
+      "Action": [
+        "rds:DescribeDBInstances",
+        "rds:DescribeDBSnapshots",
+        "rds:DescribeDBSubnetGroups",
+        "rds:DescribeDBSecurityGroups",
+        "rds:ListTagsForResource",
+        "rds:DescribeDBParameters",
+        "rds:DescribeDBParameterGroups"
+      ],
+      "Resource": "*"
+    },
+    {
+      "Sid": "SnapshotDatabase",
+      "Effect": "Allow",
+      "Action": [
+        "rds:CreateDBSnapshot"
+      ],
+      "Resource": [
+        "arn:aws:rds:ap-southeast-2:569100044425:db:expensehub-db",
+        "arn:aws:rds:ap-southeast-2:569100044425:snapshot:*"
+      ]
+    },
+    {
+      "Sid": "RestoreToTemporaryInstance",
+      "Effect": "Allow",
+      "Action": [
+        "rds:RestoreDBInstanceFromDBSnapshot",
+        "rds:RestoreDBInstanceToPointInTime"
+      ],
+      "Resource": [
+        "arn:aws:rds:ap-southeast-2:569100044425:db:expensehub-restore-*",
+        "arn:aws:rds:ap-southeast-2:569100044425:db:expensehub-db",
+        "arn:aws:rds:ap-southeast-2:569100044425:snapshot:*"
+      ]
+    },
+    {
+      "Sid": "DeleteOnlyTemporaryInstances",
+      "Effect": "Allow",
+      "Action": [
+        "rds:DeleteDBInstance"
+      ],
+      "Resource": [
+        "arn:aws:rds:ap-southeast-2:569100044425:db:expensehub-restore-*"
+      ]
+    },
+    {
+      "Sid": "ReceiptObjects",
+      "Effect": "Allow",
+      "Action": [
+        "s3:GetObject",
+        "s3:PutObject"
+      ],
+      "Resource": [
+        "arn:aws:s3:::expensehub-receipts-569100044425/receipts/*"
+      ]
+    },
+    {
+      "Sid": "ReadBucketPosture",
+      "Effect": "Allow",
+      "Action": [
+        "s3:ListBucket",
+        "s3:GetBucketLocation",
+        "s3:GetBucketPolicyStatus",
+        "s3:GetBucketPublicAccessBlock",
+        "s3:GetEncryptionConfiguration",
+        "s3:GetBucketVersioning",
+        "s3:GetBucketLifecycleConfiguration"
+      ],
+      "Resource": [
+        "arn:aws:s3:::expensehub-receipts-569100044425"
+      ]
+    },
+    {
+      "Sid": "KeyMetadata",
+      "Effect": "Allow",
+      "Action": [
+        "kms:DescribeKey",
+        "kms:GetKeyPolicy",
+        "kms:GetKeyRotationStatus",
+        "kms:ListAliases"
+      ],
+      "Resource": "arn:aws:kms:ap-southeast-2:569100044425:key/06ef375f-e67a-43fa-9495-079a709c09c3"
+    },
+    {
+      "Sid": "UseKeyThroughS3",
+      "Effect": "Allow",
+      "Action": [
+        "kms:GenerateDataKey",
+        "kms:Decrypt"
+      ],
+      "Resource": "arn:aws:kms:ap-southeast-2:569100044425:key/06ef375f-e67a-43fa-9495-079a709c09c3",
+      "Condition": {
+        "StringEquals": {
+          "kms:ViaService": "s3.ap-southeast-2.amazonaws.com"
+        }
+      }
+    },
+    {
+      "Sid": "BlockStorageRead",
+      "Effect": "Allow",
+      "Action": [
+        "ec2:DescribeVolumes",
+        "ec2:DescribeSnapshots",
+        "ec2:DescribeVolumeStatus"
+      ],
+      "Resource": "*"
+    },
+    {
+      "Sid": "SnapshotAppVolume",
+      "Effect": "Allow",
+      "Action": [
+        "ec2:CreateSnapshot"
+      ],
+      "Resource": "arn:aws:ec2:ap-southeast-2:569100044425:volume/*"
+    },
+    {
+      "Sid": "DenyDestroyData",
+      "Effect": "Deny",
+      "Action": [
+        "rds:DeleteDBSnapshot",
+        "s3:DeleteBucket",
+        "s3:PutBucketPolicy",
+        "s3:PutBucketPublicAccessBlock",
+        "s3:PutEncryptionConfiguration",
+        "kms:ScheduleKeyDeletion",
+        "kms:DisableKey",
+        "iam:*",
+        "organizations:*",
+        "account:*"
+      ],
+      "Resource": "*"
+    },
+    {
+      "Sid": "ProtectPrimaryDatabase",
+      "Effect": "Deny",
+      "Action": [
+        "rds:DeleteDBInstance",
+        "rds:ModifyDBInstance",
+        "rds:DeleteDBSnapshot"
+      ],
+      "Resource": "arn:aws:rds:ap-southeast-2:569100044425:db:expensehub-db"
+    }
+  ]
+}
