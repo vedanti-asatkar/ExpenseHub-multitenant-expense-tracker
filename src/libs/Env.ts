@@ -3,9 +3,11 @@ import * as z from 'zod';
 
 export const Env = createEnv({
   server: {
+    AWS_REGION: z.string().optional(),
     CLERK_SECRET_KEY: z.string().min(1),
     DATABASE_URL: z.string().min(1),
-    GCS_BUCKET_NAME: z.string().optional(),
+    S3_BUCKET_NAME: z.string().optional(),
+    S3_ENDPOINT: z.string().optional(),
   },
   client: {
     NEXT_PUBLIC_APP_URL: z.string().optional(),
@@ -19,9 +21,11 @@ export const Env = createEnv({
   },
   // You need to destructure all the keys manually
   runtimeEnv: {
+    AWS_REGION: process.env.AWS_REGION,
     CLERK_SECRET_KEY: process.env.CLERK_SECRET_KEY,
     DATABASE_URL: process.env.DATABASE_URL,
-    GCS_BUCKET_NAME: process.env.GCS_BUCKET_NAME,
+    S3_BUCKET_NAME: process.env.S3_BUCKET_NAME,
+    S3_ENDPOINT: process.env.S3_ENDPOINT,
     NEXT_PUBLIC_APP_URL: process.env.NEXT_PUBLIC_APP_URL,
     NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY:
       process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY,
