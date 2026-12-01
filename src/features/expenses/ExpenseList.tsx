@@ -26,7 +26,7 @@ export const ExpenseList = async () => {
   if (expenses.length === 0) {
     return (
       <div className="
-        rounded-md bg-card p-5 text-sm font-medium text-muted-foreground
+        rounded-lg border border-border bg-card shadow-sm p-5 text-sm font-medium text-muted-foreground
       "
       >
         {t('empty_state')}
@@ -35,7 +35,7 @@ export const ExpenseList = async () => {
   }
 
   return (
-    <div className="overflow-x-auto rounded-md bg-card p-5">
+    <div className="overflow-x-auto rounded-lg border border-border bg-card shadow-sm p-5">
       <p className="mb-3 text-sm text-muted-foreground">
         {isAdmin ? t('scope_admin') : t('scope_member')}
       </p>

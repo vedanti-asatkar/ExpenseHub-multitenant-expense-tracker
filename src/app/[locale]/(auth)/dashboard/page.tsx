@@ -34,7 +34,7 @@ export default async function DashboardIndexPage(props: {
         sm:grid-cols-3
       "
       >
-        <div className="rounded-md bg-card p-5">
+        <div className="rounded-lg border border-border bg-card shadow-sm p-5">
           <div className="text-sm font-medium text-muted-foreground">
             {t('stat_total_label')}
           </div>
@@ -46,14 +46,14 @@ export default async function DashboardIndexPage(props: {
           </div>
         </div>
 
-        <div className="rounded-md bg-card p-5">
+        <div className="rounded-lg border border-border bg-card shadow-sm p-5">
           <div className="text-sm font-medium text-muted-foreground">
             {t('stat_count_label')}
           </div>
           <div className="mt-1 text-3xl font-bold">{summary.count}</div>
         </div>
 
-        <div className="rounded-md bg-card p-5">
+        <div className="rounded-lg border border-border bg-card shadow-sm p-5">
           <div className="text-sm font-medium text-muted-foreground">
             {t('stat_top_category_label')}
           </div>
@@ -63,7 +63,7 @@ export default async function DashboardIndexPage(props: {
         </div>
       </div>
 
-      <div className="mt-6 rounded-md bg-card p-5">
+      <div className="mt-6 rounded-lg border border-border bg-card shadow-sm p-5">
         <div className="text-lg font-semibold">{t('breakdown_title')}</div>
 
         {summary.byCategory.length === 0

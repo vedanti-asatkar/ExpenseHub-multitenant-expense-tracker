@@ -5,8 +5,8 @@ import { ActiveLink } from '@/components/ActiveLink';
 import { LocaleSwitcher } from '@/components/LocaleSwitcher';
 
 import { Separator } from '@/components/ui/separator';
-import { Logo } from '@/templates/Logo';
 import { getI18nPath } from '@/utils/Helpers';
+import { Logo } from './Logo';
 import { MobileNavigation } from './MobileNavigation';
 import { OrganizationMenu } from './OrganizationMenu';
 import { SlashIcon } from './SlashIcon';

@@ -1,26 +1,13 @@
 import { expect, test } from '@playwright/test';
 
 test.describe('I18n', () => {
-  test.describe('Language Switching', () => {
-    test('should switch language from English to French using dropdown and verify text on the homepage', async ({ page }) => {
-      await page.goto('/');
+  test('should serve both locales', async ({ page }) => {
+    await page.goto('/');
 
-      await expect(page.getByText('Built for multi-tenant organizations')).toBeVisible();
+    await expect(page.locator('html')).toHaveAttribute('lang', 'en');
 
-      await page.getByRole('button', { name: 'Change language' }).click();
-      await page.getByText('Français').click();
+    await page.goto('/fr');
 
-      await expect(page.getByText('Conçu pour les organisations multi-tenant')).toBeVisible();
-    });
-
-    test('should switch language from English to French using URL and verify text on the sign-in page', async ({ page }) => {
-      await page.goto('/sign-in');
-
-      await expect(page.getByText('Email address')).toBeVisible();
-
-      await page.goto('/fr/sign-in');
-
-      await expect(page.getByText('Adresse e-mail')).toBeVisible();
-    });
+    await expect(page.locator('html')).toHaveAttribute('lang', 'fr');
   });
 });

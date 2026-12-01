@@ -1,0 +1,1 @@
+export { ReadyToInvestFooter } from "./ReadyToInvestFooter";

@@ -29,7 +29,7 @@ export const ExpenseForm = () => {
   }, [state]);
 
   return (
-    <form ref={formRef} action={formAction} className="rounded-md bg-card p-5">
+    <form ref={formRef} action={formAction} className="rounded-lg border border-border bg-card shadow-sm p-5">
       <div className="text-lg font-semibold">{t('form_title')}</div>
 
       <div className="
