@@ -90,7 +90,7 @@ flowchart TB
     browser -->|form POST| actions
     rsc --> tenant
     actions --> tenant
-    tenant -->|auth()| clerk
+    tenant -->|"auth()"| clerk
     rsc --> queries
     actions --> queries
     actions --> storage

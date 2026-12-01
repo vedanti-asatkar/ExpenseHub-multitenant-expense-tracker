@@ -49,7 +49,7 @@ flowchart LR
   end
 
   U -->|sign-in, orgs, roles| CLERK["Clerk (SaaS)"]
-  EC2 -->|auth() on the server| CLERK
+  EC2 -->|"auth() on the server"| CLERK
   TF["Terraform"] -.->|provisions| AWS
 ```
 

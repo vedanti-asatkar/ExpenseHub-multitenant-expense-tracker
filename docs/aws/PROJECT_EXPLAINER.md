@@ -31,7 +31,7 @@ flowchart LR
   B -->|form POST| A
   R --> T
   A --> T
-  T -->|auth()| C
+  T -->|"auth()"| C
   R --> Q
   A --> Q
   A --> S
