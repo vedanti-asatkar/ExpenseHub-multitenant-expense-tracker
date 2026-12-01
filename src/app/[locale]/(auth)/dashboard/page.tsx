@@ -29,7 +29,10 @@ export default async function DashboardIndexPage(props: {
   const [overview, { userId }, user] = await Promise.all([
     getDashboardOverview(),
     auth(),
-    currentUser(),
+    // Display name only: a Clerk outage degrades the greeting instead of
+    // 500-ing the page. `auth()` above is deliberately NOT guarded — an
+    // identity failure must fail closed, never render as anonymous.
+    currentUser().catch(() => null),
   ]);
 
   const memberNames = await resolveMemberNames(
