@@ -31,6 +31,13 @@ export default antfu(
     ignores: [
       '.alchemy/**/*',
       'migrations/**/*',
+      // Documentation contains illustrative snippets, not buildable modules.
+      'docs/**',
+      // Generated Framer export: hand-authored styling and markup, not ours to
+      // reformat. Kept byte-comparable with the source export.
+      'src/components/Home/**',
+      'src/ui/**',
+      'src/styles/landing/**',
 
       // explicitly allow .claude
       '!.claude/',
