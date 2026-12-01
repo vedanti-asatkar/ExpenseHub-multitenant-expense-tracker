@@ -11,11 +11,11 @@ const sentryOptions: Sentry.NodeOptions | Sentry.EdgeOptions = {
     Sentry.consoleLoggingIntegration(),
   ],
 
-  // Adds request headers and IP for users, for more info visit
-  sendDefaultPii: true,
+  // Financial-data app: request headers and IPs must never leave the server.
+  sendDefaultPii: false,
 
-  // Adjust this value in production, or use tracesSampler for greater control
-  tracesSampleRate: 1,
+  // Keep trace volume low in production while retaining full coverage in development.
+  tracesSampleRate: process.env.NODE_ENV === 'production' ? 0.1 : 1.0,
 
   // Enable logs to be sent to Sentry
   enableLogs: true,
