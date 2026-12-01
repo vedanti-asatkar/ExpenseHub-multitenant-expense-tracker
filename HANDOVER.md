@@ -1,281 +1,164 @@
-\# ExpenseHub — Project Handover Doc
+# ExpenseHub — Project Handover Doc
 
+This doc will get you from a fresh clone to a fully running local instance, and
+gives you the context you need to work on the project.
 
+## What this project is
 
-This doc will get you from a fresh clone to a fully running local instance, and 
-
-gives you the context you need to pick up work on the receipt upload feature.
-
-
-
-\## What this project is
-
-
-
-ExpenseHub is a multi-tenant SaaS expense tracker built for our cloud computing 
-
-course project. Multiple organizations can use the same app while their data 
-
+ExpenseHub is a multi-tenant SaaS expense tracker built for our cloud computing
+course project. Multiple organizations can use the same app while their data
 stays completely isolated from each other.
 
+**Tech stack**: Next.js 16 (App Router), TypeScript, Tailwind CSS, shadcn/ui,
+Clerk (auth + organizations), Drizzle ORM, PostgreSQL, and Amazon S3 for receipts.
 
+## Prerequisites
 
-\*\*Tech stack\*\*: Next.js 16 (App Router), TypeScript, Tailwind CSS, shadcn/ui, 
+- **Node.js v24 or later** — this matters, the project will fail with older
+  versions (`engines` requires `>= 24`; the Docker images use `node:24`). Check
+  with `node --version`. If you have multiple Node versions installed, consider
+  using `nvm` to manage them.
+- **Git**
+- A free **Clerk** account (clerk.com) — for authentication keys
 
-Clerk (auth + organizations), Drizzle ORM, PostgreSQL.
+## Setup steps
 
-
-
-\## Prerequisites
-
-
-
-\- \*\*Node.js v22 or later\*\* — this matters, the project will fail with older 
-
-&#x20; versions. Check with `node --version`. If you have multiple Node versions 
-
-&#x20; installed, consider using `nvm` to manage them.
-
-\- \*\*Git\*\*
-
-\- A free \*\*Clerk\*\* account (clerk.com) — for authentication keys
-
-
-
-\## Setup steps
-
-
-
-\### 1. Clone the repo
+### 1. Clone the repo
 
 ```bash
-
-git clone https://github.com/kalyani8063/multitenant-expense-tracker.git
-
-cd multitenant-expense-tracker
-
+git clone https://github.com/vedanti-asatkar/ExpenseHub-multitenant-expense-tracker.git
+cd ExpenseHub-multitenant-expense-tracker
 ```
 
-
-
-\### 2. Install dependencies
+### 2. Install dependencies
 
 ```bash
-
 npm install
-
 ```
 
-This takes a few minutes. You may see `EBADENGINE` warnings or dependency 
-
-vulnerability warnings — these are normal, ignore them unless something says 
-
+This takes a few minutes. You may see `EBADENGINE` warnings or dependency
+vulnerability warnings — these are normal, ignore them unless something says
 "ERROR" in red.
 
+### 3. Set up Clerk (authentication)
 
+1. Sign up at https://clerk.com (free)
+2. Create a new application
+3. Go to the API Keys page, copy your **Publishable key** and **Secret key**
 
-\### 3. Set up Clerk (authentication)
+### 4. Create your environment file
 
-1\. Sign up at https://clerk.com (free)
-
-2\. Create a new application
-
-3\. Go to the API Keys page, copy your \*\*Publishable key\*\* and \*\*Secret key\*\*
-
-
-
-\### 4. Create your environment file
-
-Create a new file called `.env.local` in the project root (this file is 
-
+Create a new file called `.env.local` in the project root (this file is
 gitignored — never commit it):
 
 ```bash
-
-CLERK\_SECRET\_KEY=sk\_test\_your\_actual\_secret\_key
-
-NEXT\_PUBLIC\_CLERK\_PUBLISHABLE\_KEY=pk\_test\_your\_actual\_publishable\_key
-
+CLERK_SECRET_KEY=sk_test_your_actual_secret_key
+NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY=pk_test_your_actual_publishable_key
 ```
 
+Receipts go to local disk when `S3_BUCKET_NAME` is unset, which is fine for local
+work. Production uploads require `S3_BUCKET_NAME` and fail closed without it.
 
+### 5. Start the local database
 
-\### 5. Start the local database
-
-Open a terminal, run this, and \*\*leave it running\*\*:
+Open a terminal, run this, and **leave it running**:
 
 ```bash
-
 npx pglite-server -m 100 --db=local.db
-
 ```
 
+### 6. Run the database migration
 
-
-\### 6. Run the database migration
-
-In a \*\*second terminal\*\*:
+In a **second terminal**:
 
 ```bash
-
 npm run db:migrate
-
 ```
 
-
-
-\### 7. Start the app
+### 7. Start the app
 
 Still in that second terminal:
 
 ```bash
-
 npx next dev
-
 ```
 
+### 8. Open the app
 
-
-\### 8. Open the app
-
-Go to http://localhost:3000 in your browser. Sign up, create a test 
-
+Go to http://localhost:3000 in your browser. Sign up, create a test
 organization, and confirm you can add/view expenses.
 
+With Docker you can skip steps 5–7: create `.env.local` and run
+`docker compose up --build` instead.
 
+## Known gotchas
 
-\## Known gotchas
+- **`npm run dev` (the combined script) may fail silently on Windows** with a
+  `spawn npm ENOENT` error inside `pglite-server`. Workaround: run the database
+  (`npx pglite-server...`) and the app (`npx next dev`) as two separate commands
+  in two separate terminals, as shown above — don't rely on the single
+  `npm run dev` command.
+- **Pre-commit hooks (lefthook) can fail even when the code is actually fine** —
+  if `git commit` gets blocked by `check-types` or `knip` failing, but running
+  `npm run check:types` and `npx knip` manually both pass clean, it's safe to
+  commit with `git commit -m "..." --no-verify`.
+- If Node version conflicts happen (multiple Node installs, PATH issues), the
+  cleanest fix is usually: uninstall extra versions, keep one clean install
+  (or use `nvm`), and make sure only one `node.exe` is reachable via `where node`.
 
+## Project structure (what matters)
 
-
-\- \*\*`npm run dev` (the combined script) may fail silently on Windows\*\* with a 
-
-&#x20; `spawn npm ENOENT` error inside `pglite-server`. Workaround: run the database 
-
-&#x20; (`npx pglite-server...`) and the app (`npx next dev`) as two separate commands 
-
-&#x20; in two separate terminals, as shown above — don't rely on the single 
-
-&#x20; `npm run dev` command.
-
-\- \*\*Pre-commit hooks (lefthook) can fail even when the code is actually fine\*\* — 
-
-&#x20; if `git commit` gets blocked by `check-types` or `knip` failing, but running 
-
-&#x20; `npm run check:types` and `npx knip` manually both pass clean, it's safe to 
-
-&#x20; commit with `git commit -m "..." --no-verify`.
-
-\- If Node version conflicts happen (multiple Node installs, PATH issues), the 
-
-&#x20; cleanest fix is usually: uninstall extra versions, keep one clean install 
-
-&#x20; (or use `nvm`), and make sure only one `node.exe` is reachable via `where node`.
-
-
-
-\## Project structure (what matters)
+```
 src/
-
-├── app/\[locale]/(auth)/dashboard/
-
-│ ├── page.tsx # Dashboard homepage (expense summary)
-
-│ ├── layout.tsx # Dashboard nav (Expenses, Members, Settings)
-
-│ └── expenses/page.tsx # Main expenses page
-
+├── app/[locale]/(auth)/dashboard/
+│   ├── page.tsx # Dashboard homepage (expense summary)
+│   ├── layout.tsx # Dashboard nav (Expenses, Members, Settings)
+│   └── expenses/page.tsx # Main expenses page
 ├── features/expenses/
-
-│ ├── ExpenseTenant.ts # CRITICAL — reads userId/orgId from Clerk auth()
-
-│ ├── ExpenseQueries.ts # All database queries for expenses (READ THIS)
-
-│ ├── ExpenseActions.ts # Server action for creating an expense
-
-│ ├── ExpenseForm.tsx # The add-expense form (client component)
-
-│ └── ExpenseList.tsx # The expense list/table (server component)
-
+│   ├── ExpenseTenant.ts # CRITICAL — reads userId/orgId from Clerk auth()
+│   ├── ExpenseQueries.ts # All database queries for expenses (READ THIS)
+│   ├── ExpenseActions.ts # Server actions for creating/deleting an expense
+│   ├── ReceiptStorage.ts # S3 uploads and presigned reads
+│   ├── ExpenseForm.tsx # The add-expense form (client component)
+│   └── ExpenseList.tsx # The expense list/table (server component)
 ├── models/Schema.ts # Database schema — expense table is here
-
 └── libs/DB.ts # Database connection setup
+```
 
-
-
-\## Important: tenant isolation rules — READ BEFORE YOU CODE
-
-
+## Important: tenant isolation rules — READ BEFORE YOU CODE
 
 This is the most important thing to understand before making changes:
 
+1. **The organization ID is NEVER trusted from user input.** It always comes
+   from `getExpenseTenant()` in `ExpenseTenant.ts`, which reads it from Clerk's
+   `auth()` session on the server. Never add an `organizationId` field to a
+   form, never accept it as a function parameter from the client.
+2. **All database queries touching the `expense` table must live in
+   `ExpenseQueries.ts`.** If you write a new query somewhere else, it won't be
+   automatically tenant-scoped — you have to remember to call
+   `getExpenseTenant()` yourself and filter by `organizationId`.
+3. **If you add "view/edit/delete a specific expense" features** (e.g.
+   `/expenses/[id]`), you MUST filter by both the expense ID *and* the
+   organization ID together — e.g.
+   `where(and(eq(expenseSchema.id, id), eq(expenseSchema.organizationId, orgId)))`.
+   Filtering by ID alone lets one org access another org's data by guessing IDs
+   (a real vulnerability called IDOR).
 
+## What changed since this doc was written
 
-1\. \*\*The organization ID is NEVER trusted from user input.\*\* It always comes 
-
-&#x20;  from `getExpenseTenant()` in `ExpenseTenant.ts`, which reads it from Clerk's 
-
-&#x20;  `auth()` session on the server. Never add an `organizationId` field to a 
-
-&#x20;  form, never accept it as a function parameter from the client.
-
-
-
-2\. \*\*All database queries touching the `expense` table must live in 
-
-&#x20;  `ExpenseQueries.ts`.\*\* If you write a new query somewhere else, it won't be 
-
-&#x20;  automatically tenant-scoped — you have to remember to call 
-
-&#x20;  `getExpenseTenant()` yourself and filter by `organizationId`.
-
-
-
-3\. \*\*If you add "view/edit/delete a specific expense" features\*\* (e.g. 
-
-&#x20;  `/expenses/\[id]`), you MUST filter by both the expense ID \*and\* the 
-
-&#x20;  organization ID together — e.g. 
-
-&#x20;  `where(and(eq(expenseSchema.id, id), eq(expenseSchema.organizationId, orgId)))`. 
-
-&#x20;  Filtering by ID alone lets one org access another org's data by guessing IDs 
-
-&#x20;  (a real vulnerability called IDOR).
-
-
-
-\## Your task: Receipt upload feature
-
-
-
-Here's what needs to be built:
-
-
-
-1\. \*\*Add a `receiptUrl` field\*\* to the `expense` table in `src/models/Schema.ts` 
-
-&#x20;  (text field, nullable — not every expense needs a receipt)
-
-2\. Run `npm run db:generate` then `npm run db:migrate` to apply the schema change
-
-3\. \*\*Add a file input\*\* to `ExpenseForm.tsx` for uploading a receipt image
-
-4\. \*\*Wire the upload\*\* — for local development, you can start by saving files 
-
-&#x20;  locally or using a placeholder; the final version needs to upload to 
-
-&#x20;  \*\*Google Cloud Storage\*\* and save the resulting URL in `receiptUrl`
-
-5\. \*\*Display the receipt\*\* (thumbnail or link) in `ExpenseList.tsx` if one exists
-
-
-
-Follow the same tenant-isolation pattern as the rest of the expense feature — 
-
-every receipt upload must be tied to the correct organization.
-
-
-
-
-
+- **Receipt uploads are implemented** in `ReceiptStorage.ts`: JPG, PNG and WebP
+  images up to 10 MB are written to a private S3 bucket under
+  `receipts/<organizationId>/`, and reads use 15-minute presigned GET URLs. The
+  local-disk path is a development fallback; production fails closed when
+  `S3_BUCKET_NAME` is unset. Old `gs://` references from the GCS version resolve
+  to no receipt.
+- **Roles are enforced in the expense queries**: admins see and manage every
+  expense in their organization, members see only their own. Org ID, owner ID
+  and role all come from the Clerk server session, never from input.
+- **The AWS migration is in progress**: Terraform lives in `infra/`, CodeBuild
+  in `buildspec.yml`, the EC2 deploy in `deploy/ansible/`, and the old GCP
+  artifacts in `deploy/gcp/`. See [docs/aws/README.md](./docs/aws/README.md).
+  Nothing is deployed yet.
+- **`/api/health` exists**: it probes the database and returns 200 with
+  `status: ok`, or 503 with `status: degraded` when the database is down. The
+  deploy playbook polls it after startup.

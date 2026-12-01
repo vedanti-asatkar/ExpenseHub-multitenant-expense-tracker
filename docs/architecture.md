@@ -6,8 +6,18 @@ its own data. This document explains how the system is built on Google Cloud
 Platform (GCP) and which cloud computing concepts each part demonstrates.
 
 > **Deployment status:** the application, container image and cloud storage
-> integration are complete. The GCP infrastructure described below is provisioned
-> by the deployment script. Update this note once the live URL is available.
+> integration are complete. The GCP infrastructure described below was created
+> once with `gcloud` and the Cloud Console — that provisioning is **not** a
+> script in this repository. What is in the repository is the delivery path:
+> `deploy/cloudbuild.yaml` (images) and `deploy/ansible/` (VM configuration and
+> deploys). Update this note once the live URL is available.
+
+> **Document map.** This file is the cloud-design reference: why each service
+> exists, what the security and cost posture is, and how the app is delivered.
+> [`report.md`](./report.md) is the shorter reader/AI-oriented summary of the
+> whole project (features, request flows, schema, service list). Sections 8–10
+> below cover the application runtime, the database schema, and a
+> service-by-service mapping to AWS equivalents.
 
 ## 1. System overview
 
@@ -230,3 +240,132 @@ stay within free-tier and trial limits, so it does not meet the conditions for t
 highest availability SLAs. A production system would add a regional (high
 availability) Cloud SQL instance and a managed instance group behind a load
 balancer.
+
+## 8. Application runtime inside the container
+
+The VM and the container are infrastructure; this is what actually runs in them.
+
+| Layer | Location | Responsibility |
+|---|---|---|
+| Edge / routing | `src/proxy.ts` | Next 16 renamed `middleware.ts`. Clerk session protection on `/dashboard*` and `/onboarding*`, `next-intl` locale routing elsewhere. Clerk's middleware is only invoked on protected/auth routes because Clerk keyless mode does not work under i18n. |
+| Pages (read path) | `src/app/[locale]/…`, `src/features/**` server components | Every read resolves the tenant, queries through `ExpenseQueries.ts`, and renders. |
+| Write path | `src/features/expenses/ExpenseActions.ts` | Server Actions only (`'use server'`): parse user fields with Zod, resolve tenant, insert/delete, then `revalidatePath`. There is no REST or GraphQL API surface. |
+| Tenant resolution | `ExpenseTenant.ts` | The single source of `organizationId`, `userId`, `isAdmin` — always from Clerk `auth()`. |
+| Data access | `ExpenseQueries.ts` + `src/libs/DB.ts` | Drizzle over a pooled `pg` connection; the pool is cached on `globalThis` outside production so dev hot reload does not leak connections. |
+| Receipt storage | `ReceiptStorage.ts` | Validation, upload, and signed-URL resolution. |
+| Config | `src/libs/Env.ts` | T3 Env + Zod; import of this module is what makes a missing variable fail the build. |
+| Logging | `src/libs/Logger.ts` | LogTape, level from `NEXT_PUBLIC_LOGGING_LEVEL`. |
+
+Behaviour that is easy to get wrong when reading the code:
+
+- **No caching on expense pages.** `src/app/[locale]/(auth)/dashboard/layout.tsx`
+  sets `dynamic = 'force-dynamic'`, and the queries are tenant-scoped per
+  request, so a shared cache can never serve another organization's rows.
+- **Aggregation happens in TypeScript**, not SQL: `getOrganizationExpenseSummary()`
+  selects the month's visible rows and sums them into a `Map`. Fine at this size,
+  and it keeps the same `visibleExpenses()` filter in one place.
+- **Members are not "read-only users"** — they can create expenses; they simply
+  cannot see or delete anyone else's.
+- **React Compiler is enabled for production only** (`next.config.ts`), so
+  `useMemo`/`useCallback` are unnecessary — the compiler memoizes for you.
+- **Locales are `en` and `fr`** (`src/utils/AppConfig.ts`); every user-visible
+  string must exist in both files under `src/locales/`.
+
+## 9. Database schema
+
+Defined in `src/models/Schema.ts`, applied by `drizzle-kit migrate` from
+`migrations/` (`0000_init-db`, `0001_add-expense-table`, `0002_uneven_famine`).
+
+```mermaid
+erDiagram
+    ORGANIZATION ||--o{ EXPENSE : "organization_id (Clerk org)"
+    USER ||--o{ EXPENSE : "owner_id (Clerk user)"
+
+    EXPENSE {
+        serial id PK
+        text organization_id "NOT NULL, btree indexed"
+        text owner_id "NOT NULL"
+        numeric amount "precision 12, scale 2"
+        text category "NOT NULL"
+        text description "nullable"
+        text receipt_url "nullable — gs://… or /uploads/…"
+        timestamp date "NOT NULL"
+        timestamp created_at "NOT NULL, default now()"
+    }
+```
+
+`ORGANIZATION` and `USER` are not tables in this database — Clerk owns them and
+their ids are stored as plain text. There is therefore **no foreign key and no
+cascade**: deleting a Clerk organization leaves its `expense` rows and its
+receipt objects behind.
+
+```sql
+CREATE TABLE "expense" (
+    "id"              serial PRIMARY KEY NOT NULL,
+    "organization_id" text NOT NULL,
+    "owner_id"        text NOT NULL,
+    "amount"          numeric(12, 2) NOT NULL,
+    "category"        text NOT NULL,
+    "description"     text,
+    "receipt_url"     text,
+    "date"            timestamp NOT NULL,
+    "created_at"      timestamp DEFAULT now() NOT NULL
+);
+
+CREATE INDEX "expense_organization_id_idx"
+    ON "expense" USING btree ("organization_id");
+```
+
+Schema notes:
+
+- `organization_id` is the only index, and the only column every query filters
+  on — that is why it carries the tenant guarantee in the database layer too.
+  The member filter (`owner_id`) and the summary range (`date`) are not indexed;
+  a composite `(organization_id, owner_id, date)` index is the natural next step.
+- `amount` is `numeric(12,2)`: the driver returns it as a **string**, so code
+  converts with `Number(...)` before summing or formatting.
+- `receipt_url` stores a reference, never a public URL: either
+  `gs://<bucket>/receipts/<orgId>/<uuid>.<ext>` (production) or
+  `/uploads/receipts/<orgId>/<uuid>.<ext>` (local disk, gitignored).
+- The **`todo` table is dead boilerplate** inherited from `ixartz/SaaS-Boilerplate`:
+  it exists in migration `0000` and in `Schema.ts`, but no code reads it.
+- Changing the schema: edit `Schema.ts` → `npm run db:generate` → commit the new
+  SQL plus `migrations/meta/` → `npm run db:migrate` (or restart `npm run dev`,
+  which migrates on startup; the container runs the `migrator` image instead).
+
+## 10. Service-by-service map, with AWS equivalents
+
+ExpenseHub runs on GCP. For readers coming from AWS, each component and its
+closest equivalent:
+
+| Purpose | Service used here (GCP) | AWS equivalent | Notes |
+|---|---|---|---|
+| Virtual machine for the container | **Compute Engine** `e2-micro`, Debian 12, `us-central1-a` | **EC2** | 1 GB RAM; Ansible adds 2 GB swap for Node.js |
+| Network isolation | **VPC** + firewall (80 open, 22 denied) | **VPC** + **Security Groups** | Cloud SQL has no public IP |
+| SSH without a public port | **Identity-Aware Proxy** TCP tunnel | **SSM Session Manager** | Ansible connects through the IAP tunnel |
+| Managed relational database | **Cloud SQL for PostgreSQL** | **RDS for PostgreSQL** | Private IP only, single zone |
+| Receipt object storage | **Cloud Storage**, private bucket | **S3** | V4 signed URLs (15 min) instead of presigned GET |
+| Container registry | **Artifact Registry** | **ECR** | Docker auth via the VM's service account |
+| Image builds | **Cloud Build** | **CodeBuild** | `deploy/cloudbuild.yaml` builds `migrator` + `app` |
+| Machine identity and permissions | **Cloud IAM** service account `expensehub-app` + Application Default Credentials | **IAM role / instance profile** | No JSON key exists anywhere in the app |
+| Application logs | **Cloud Logging** | **CloudWatch Logs** | `roles/logging.logWriter` |
+| Budget alerts | **Cloud Billing budgets** | **AWS Budgets** | 50/90/100% thresholds |
+| Machine configuration | **Ansible** over IAP | Systems Manager / User Data | Idempotent; also the deploy command |
+| End-user identity, orgs, roles | **Clerk** (third-party SaaS) | Clerk, or Cognito + a custom org model | Not a GCP or AWS service |
+| Error monitoring / tracing | **Sentry** (optional), **Spotlight** (dev) | Sentry, or CloudWatch + X-Ray | Disabled by default in CI |
+| Load balancer, CDN, WAF, autoscaling, HA | **not used** | ALB, CloudFront, WAF, ASG, Multi-AZ RDS | Deliberately out of scope for a single-VM course deployment |
+
+Least-privilege grants for the service account:
+
+| Role | Scope | Reason |
+|---|---|---|
+| `roles/storage.objectAdmin` | receipts bucket only | Upload and read receipts |
+| `roles/iam.serviceAccountTokenCreator` | itself only | Sign receipt URLs |
+| `roles/cloudsql.client` | project | Connect to Cloud SQL |
+| `roles/artifactregistry.reader` | image repository | Pull the container image |
+| `roles/logging.logWriter` | project | Write application logs |
+
+**S3 → Cloud Storage, in one line:** the code uses `@google-cloud/storage`
+directly (`ReceiptStorage.ts`), so moving to AWS would mean replacing that one
+module with the S3 SDK and swapping `gs://` references for `s3://`; nothing else
+in the application depends on the storage provider.
