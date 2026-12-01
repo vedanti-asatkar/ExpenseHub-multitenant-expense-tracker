@@ -68,7 +68,9 @@ export default async function proxy(
 
 export const config = {
   // Match all pathnames except for
-  // - … if they start with `/_next`, `/_vercel` or `monitoring`
+  // - … if they start with `/api`, `/_next`, `/_vercel` or `monitoring`
+  //   (`/api` matters: otherwise the i18n middleware rewrites `/api/health`
+  //   to `/en/api/health`, which no route matches and the health check 404s)
   // - … the ones containing a dot (e.g. `favicon.ico`)
-  matcher: '/((?!_next|_vercel|monitoring|.*\\..*).*)',
+  matcher: '/((?!api|_next|_vercel|monitoring|.*\\..*).*)',
 };
