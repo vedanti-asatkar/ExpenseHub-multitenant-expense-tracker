@@ -7,6 +7,8 @@ import { RecentTransactions } from '@/features/dashboard/overview/RecentTransact
 import { SpendingTrend } from '@/features/dashboard/overview/SpendingTrend';
 import { StatCard } from '@/features/dashboard/overview/StatCard';
 import { getDashboardOverview } from '@/features/expenses/ExpenseQueries';
+import { getExpenseTenant } from '@/features/expenses/ExpenseTenant';
+import { resolveReceiptUrl } from '@/features/expenses/ReceiptStorage';
 import { Link } from '@/libs/I18nNavigation';
 import { getI18nPath } from '@/utils/Helpers';
 
@@ -26,14 +28,27 @@ export default async function DashboardIndexPage(props: {
   const t = await getTranslations({ locale, namespace: 'DashboardIndexPage' });
   const format = await getFormatter();
 
-  const [overview, { userId }, user] = await Promise.all([
+  const [overview, { userId }, user, tenant] = await Promise.all([
     getDashboardOverview(),
     auth(),
     // Display name only: a Clerk outage degrades the greeting instead of
     // 500-ing the page. `auth()` above is deliberately NOT guarded — an
     // identity failure must fail closed, never render as anonymous.
     currentUser().catch(() => null),
+    getExpenseTenant(),
   ]);
+
+  // The overview query stores the durable `s3://` reference. The table needs a
+  // short-lived presigned GET like the expenses page, otherwise the link
+  // renders as a dead `s3://…` URL in the browser.
+  const recentExpenses = await Promise.all(
+    overview.recentExpenses.map(async expense => ({
+      ...expense,
+      receiptUrl: expense.receiptUrl
+        ? await resolveReceiptUrl(expense.receiptUrl, tenant.organizationId)
+        : null,
+    })),
+  );
 
   const memberNames = await resolveMemberNames(
     overview.recentExpenses.map(expense => expense.ownerId),
@@ -231,7 +246,7 @@ export default async function DashboardIndexPage(props: {
       </section>
 
       <RecentTransactions
-        rows={overview.recentExpenses.map(expense => ({
+        rows={recentExpenses.map(expense => ({
           id: expense.id,
           date: format.dateTime(expense.date, { month: 'short', day: 'numeric' }),
           category: expense.category,
